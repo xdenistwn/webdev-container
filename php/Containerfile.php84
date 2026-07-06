@@ -1,0 +1,94 @@
+FROM docker.io/library/php:8.4-fpm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        wget \
+        zip \
+        unzip \
+        git \
+        libxext6 \
+        fontconfig \
+        xfonts-base \
+        xfonts-75dpi \
+        libxrender1 \
+        libaio1t64 \
+        libjpeg62-turbo \
+        libpq5 \
+        libzip5 \
+        libmcrypt4 \
+        librdkafka1 \
+        libjpeg62-turbo-dev \
+        libssl-dev \
+        libcurl4-openssl-dev \
+        libmcrypt-dev \
+        libxml2-dev \
+        zlib1g-dev \
+        libpng-dev \
+        libpq-dev \
+        libzip-dev \
+        librdkafka-dev \
+    && curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && pecl install redis rdkafka \
+    && docker-php-ext-enable redis rdkafka \
+    && docker-php-ext-install \
+        pdo pdo_pgsql mysqli pdo_mysql \
+        bcmath soap sockets sysvmsg sysvsem sysvshm zip gd \
+    && apt-get purge -y --auto-remove \
+        libjpeg62-turbo-dev libssl-dev libcurl4-openssl-dev \
+        libmcrypt-dev libxml2-dev zlib1g-dev libpng-dev libpq-dev libzip-dev librdkafka-dev \
+    && docker-php-source delete \
+    && apt-get autoremove -y && apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /tmp/pear
+
+##
+# Oracle Installation
+##
+ENV LD_LIBRARY_PATH="/opt/oracle/instantclient" \
+    ORACLE_HOME="/opt/oracle/instantclient" \
+    OCI_HOME="/opt/oracle/instantclient" \
+    OCI_LIB_DIR="/opt/oracle/instantclient" \
+    OCI_INCLUDE_DIR="/opt/oracle/instantclient/sdk/include" \
+    OCI_VERSION=19
+
+RUN ARCH=$(uname -m) && \
+    if [ "$ARCH" = "aarch64" ]; then \
+      INSTANTCLIENT_DIR="instantclient_19_19"; \
+      BASIC_URL="https://raw.githubusercontent.com/xdenistwn/oracle-instantclient/main/instantclient-basic-linux-arm64.zip"; \
+      SDK_URL="https://raw.githubusercontent.com/xdenistwn/oracle-instantclient/main/instantclient-sdk-linux-arm64.zip"; \
+      LIB_AIO="/usr/lib/aarch64-linux-gnu/libaio.so.1t64"; \
+      LIB_AIO_TARGET="/usr/lib/aarch64-linux-gnu/libaio.so.1"; \
+    else \
+      INSTANTCLIENT_DIR="instantclient_19_6"; \
+      BASIC_URL="https://raw.githubusercontent.com/xdenistwn/oracle-instantclient/main/instantclient-basic-linux.x64-19.6.0.0.0dbru.zip"; \
+      SDK_URL="https://raw.githubusercontent.com/xdenistwn/oracle-instantclient/main/instantclient-sdk-linux.x64-19.6.0.0.0dbru.zip"; \
+      LIB_AIO="/usr/lib/x86_64-linux-gnu/libaio.so.1t64"; \
+      LIB_AIO_TARGET="/usr/lib/x86_64-linux-gnu/libaio.so.1"; \
+    fi && \
+    mkdir -p /opt/oracle && \
+    wget -q "$BASIC_URL" -O /tmp/instantclient-basic.zip && \
+    wget -q "$SDK_URL" -O /tmp/instantclient-sdk.zip && \
+    unzip /tmp/instantclient-basic.zip -d /opt/oracle && \
+    unzip /tmp/instantclient-sdk.zip -d /opt/oracle && \
+    rm /tmp/instantclient-basic.zip /tmp/instantclient-sdk.zip && \
+    ln -s $LIB_AIO $LIB_AIO_TARGET && \
+    ln -s /opt/oracle/$INSTANTCLIENT_DIR /opt/oracle/instantclient && \
+    echo "/opt/oracle/instantclient" > /etc/ld.so.conf.d/oracle-instantclient.conf && \
+    ldconfig && \
+    echo 'instantclient,/opt/oracle/instantclient' | pecl install oci8 && \
+    echo "extension=oci8.so" >> /usr/local/etc/php/conf.d/oci8.ini && \
+    echo 'instantclient,/opt/oracle/instantclient' | pecl install pdo_oci && \
+    echo "extension=pdo_oci.so" > /usr/local/etc/php/conf.d/pdo_oci.ini && \
+    docker-php-ext-enable pdo_pgsql pdo_mysql && \
+    rm -rf /opt/oracle/$INSTANTCLIENT_DIR/sdk && \
+    rm -rf /tmp/pear
+
+# install wkhtmltopdf
+RUN ARCH=$(uname -m) && \
+    WKHTML_ARCH=$(if [ "$ARCH" = "aarch64" ]; then echo "arm64"; else echo "amd64"; fi) && \
+    curl -fsSL https://github.com/wkhtmltopdf/packaging/releases/download/0.12.6.1-3/wkhtmltox_0.12.6.1-3.bookworm_${WKHTML_ARCH}.deb -o /tmp/wkhtmltox.deb && \
+    dpkg -i /tmp/wkhtmltox.deb && \
+    rm /tmp/wkhtmltox.deb
+
+# copy composer runtime build into this image
+COPY --from=docker.io/library/composer:2.8.8 /usr/bin/composer /usr/bin/composer
+
+CMD ["php-fpm", "-R"]

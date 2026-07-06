@@ -24,3 +24,9 @@ services:
     build:
       context: ./php
       dockerfile: Containerfile.php71
+
+  php84:
+    image: localhost/php84:latest
+    build:
+      context: ./php
+      dockerfile: Containerfile.php84
