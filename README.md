@@ -1,5 +1,7 @@
-# webdev-container
-web development based on podman container.
+# Information
+Web Development using container services. Satire, I know it might be slow on non linuxOS, but you will gain a lot experiences running a services using containers. trust me.
+
+*Current Stack* : `Nginx + PHP 7.1 & 8.4 + Oracle + PostgreSSQL`
 
 ## Build Images
 *podman*
@@ -14,18 +16,28 @@ docker compose -f container-compose.build.yml build
 
 Auto-detects host arch (amd64/arm64) and downloads the correct Oracle Instant Client & wkhtmltopdf.
 
-## Run Container
-*podman*
+## Run Containers
+**podman** *(start, stop, remove)*
 ```bash
 podman compose up -d
 ```
-
-*docker*
 ```bash
-docker compose up -d
+podman compose stop
 ```
-## Helper
-
+```bash
+podman compose down
+```
+**docker** *(start, stop, remove)*
+```bash
+docker compose -f container-compose.yml up -d
+```
+```bash
+docker compose -f container-compose.yml stop
+```
+```bash
+docker compose -f container-compose.yml down
+```
+## Guide / Helpers
 Allow access port 80 & 443 (rootless podman), because linux blocks non-root users from binding ports < 1024. Run once:
 
 ```bash
