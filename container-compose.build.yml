@@ -19,14 +19,8 @@ services:
       context: ./nginx
       dockerfile: Containerfile
 
-  php71:
-    image: localhost/php71:latest
+  php8:
+    image: localhost/php8:latest
     build:
       context: ./php
-      dockerfile: Containerfile.php71
-
-  php84:
-    image: localhost/php84:latest
-    build:
-      context: ./php
-      dockerfile: Containerfile.php84
+      dockerfile: Containerfile.php8

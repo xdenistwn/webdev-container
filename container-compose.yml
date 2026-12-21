@@ -9,8 +9,9 @@
 # notes:
 # set {PROJECTS_PATH} in .env file and must be in linux format.
 # put your working php projects inside PROJECTS_PATH dir
-# port 80/443 => using php-fpm 8.4
-# port 8071 => using php-fpm 7.1
+# port 80 => using php-fpm 7.1
+# port 8074 => using php-fpm 7.4
+# port 8084 => using php-fpm 8.4
 #
 
 services:
@@ -28,37 +29,21 @@ services:
       - ./nginx/fastcgi_params:/etc/nginx/fastcgi_params:ro
       - ./logs/nginx:/var/log/nginx
     depends_on:
-      - php71
-      - php84
+      - php8
 
-  php71:
-    image: localhost/php71:latest
-    container_name: php71
+  php8:
+    image: localhost/php8:latest
+    container_name: php8
     cap_add:
       - SYS_PTRACE
     network_mode: host
     expose:
-      - "9071"
+      - "9085"
     environment:
       - TZ=Asia/Jakarta
     volumes:
       - ${PROJECTS_PATH}:/var/www/html
-      - ./php/fpm/71.conf:/usr/local/etc/php-fpm.d/zz-docker.conf
-      - ./logs/php/fpm71:/var/log
-
-  php84:
-    image: localhost/php84:latest
-    container_name: php84
-    cap_add:
-      - SYS_PTRACE
-    network_mode: host
-    expose:
-      - "9084"
-    environment:
-      - TZ=Asia/Jakarta
-    volumes:
-      - ${PROJECTS_PATH}:/var/www/html
-      - ./php/fpm/84.conf:/usr/local/etc/php-fpm.d/zz-docker.conf
+      - ./php/fpm/8.conf:/usr/local/etc/php-fpm.d/zz-docker.conf
       - ./logs/php/fpm84:/var/log
 
   pgsql:

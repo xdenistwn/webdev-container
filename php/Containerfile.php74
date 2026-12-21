@@ -1,0 +1,84 @@
+FROM docker.io/library/php:7.4-fpm
+
+RUN apt-get update && apt-get install -y \
+    # dependencies (runtime required)
+    wget \
+    zip \
+    unzip \
+    libxext6 \
+    fontconfig \
+    xfonts-base \
+    xfonts-75dpi \
+    libxrender1 \
+    libaio1 \
+    libjpeg62-turbo \
+    libpq5 \
+    libzip4 \
+    libmcrypt4 \
+    # dependencies (build required, will be purge after build)
+    libpng-dev \
+    libssl-dev \
+    libcurl4-openssl-dev \
+    libxml2-dev \
+    zlib1g-dev \
+    libjpeg-dev \
+    libpq-dev \
+    libzip-dev \
+# build php extension
+&& docker-php-ext-install \
+    pdo pdo_pgsql mysqli pdo_mysql \
+    bcmath soap sockets sysvmsg sysvsem sysvshm zip gd \
+# remove *-dev packages
+&& apt-get purge -y --auto-remove \
+    libpng-dev libssl-dev libcurl4-openssl-dev \
+    libzip-dev libxml2-dev zlib1g-dev libjpeg-dev libpq-dev \
+# clean up
+&& apt-get autoremove -y && apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+##
+# Oracle Installation
+###
+ENV LD_LIBRARY_PATH="/opt/oracle/instantclient" \
+    ORACLE_HOME="/opt/oracle/instantclient" \
+    OCI_HOME="/opt/oracle/instantclient" \
+    OCI_LIB_DIR="/opt/oracle/instantclient" \
+    OCI_INCLUDE_DIR="/opt/oracle/instantclient/sdk/include" \
+    OCI_VERSION=19
+
+RUN ARCH=$(uname -m) && \
+    if [ "$ARCH" = "aarch64" ]; then \
+      INSTANTCLIENT_DIR="instantclient_19_19"; \
+      BASIC_URL="https://raw.githubusercontent.com/xdenistwn/oracle-instantclient/main/instantclient-basic-linux-arm64.zip"; \
+      SDK_URL="https://raw.githubusercontent.com/xdenistwn/oracle-instantclient/main/instantclient-sdk-linux-arm64.zip"; \
+    else \
+      INSTANTCLIENT_DIR="instantclient_19_6"; \
+      BASIC_URL="https://raw.githubusercontent.com/xdenistwn/oracle-instantclient/main/instantclient-basic-linux.x64-19.6.0.0.0dbru.zip"; \
+      SDK_URL="https://raw.githubusercontent.com/xdenistwn/oracle-instantclient/main/instantclient-sdk-linux.x64-19.6.0.0.0dbru.zip"; \
+    fi && \
+    mkdir -p /opt/oracle && \
+    wget -q "$BASIC_URL" -O /tmp/instantclient-basic.zip && \
+    wget -q "$SDK_URL" -O /tmp/instantclient-sdk.zip && \
+    unzip /tmp/instantclient-basic.zip -d /opt/oracle && \
+    unzip /tmp/instantclient-sdk.zip -d /opt/oracle && \
+    rm /tmp/instantclient-basic.zip /tmp/instantclient-sdk.zip && \
+    ln -s /opt/oracle/$INSTANTCLIENT_DIR /opt/oracle/instantclient && \
+    echo "/opt/oracle/instantclient" > /etc/ld.so.conf.d/oracle-instantclient.conf && \
+    ldconfig && \
+    echo 'instantclient,/opt/oracle/instantclient' | pecl install oci8-2.2.0 && \
+    echo "extension=oci8.so" >> /usr/local/etc/php/conf.d/oci8.ini && \
+    docker-php-ext-configure pdo_oci --with-pdo-oci=instantclient,/opt/oracle/instantclient,19.6 && \
+    echo "extension=pdo_oci.so" > /usr/local/etc/php/conf.d/pdo_oci.ini && \
+    docker-php-ext-enable pdo_pgsql pdo_mysql && \
+    docker-php-ext-install pdo_oci
+
+# install wkhtmltopdf
+RUN ARCH=$(uname -m) && \
+    WKHTML_ARCH=$(if [ "$ARCH" = "aarch64" ]; then echo "arm64"; else echo "amd64"; fi) && \
+    mkdir /opt/wkhtmltopdf && cd /opt/wkhtmltopdf && \
+    wget https://github.com/wkhtmltopdf/packaging/releases/download/0.12.6-1/wkhtmltox_0.12.6-1.buster_${WKHTML_ARCH}.deb && \
+    dpkg -i wkhtmltox_0.12.6-1.buster_${WKHTML_ARCH}.deb && \
+    rm wkhtmltox_0.12.6-1.buster_${WKHTML_ARCH}.deb
+
+COPY --from=docker.io/library/composer:2.2.25 /usr/bin/composer /usr/bin/composer
+
+CMD ["php-fpm", "-R"]
